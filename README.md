@@ -214,7 +214,7 @@ LakePlan isn't tied to a hosted LLM. Every call goes through a [LangChain](https
 docker compose -f compose.ollama.yaml up --build
 ```
 
-This starts Ollama, downloads `qwen2.5:7b` (4.7 GB, first run only), then starts LakePlan on http://localhost:8000. To pick another model, set `LAKEPLAN_MODEL`, for example `LAKEPLAN_MODEL=llama3.1:8b docker compose -f compose.ollama.yaml up --build`. The model weights live in a Docker volume, not in the LakePlan image, so switching models doesn't rebuild anything. GPU users can uncomment the `deploy:` block in [`compose.ollama.yaml`](compose.ollama.yaml).
+This starts Ollama, downloads `qwen2.5:7b` (4.7 GB, first run only), then starts LakePlan on http://localhost:8000. It runs on CPU, so no GPU is needed. To pick another model, set `LAKEPLAN_MODEL`, for example `LAKEPLAN_MODEL=llama3.1:8b docker compose -f compose.ollama.yaml up --build`. The model weights live in a Docker volume, not in the LakePlan image, so switching models doesn't rebuild anything. GPU users can uncomment the `deploy:` block in [`compose.ollama.yaml`](compose.ollama.yaml).
 
 ### 🖥️ Ollama installed on your machine
 
@@ -243,6 +243,23 @@ OPENAI_MODEL=Qwen/Qwen2.5-7B-Instruct
 ```
 
 vLLM listens on port 8001 here because LakePlan already uses 8000. If you start vLLM with `--api-key`, set the same value in `OPENAI_API_KEY`.
+
+### 🐳 One command: LakePlan + vLLM in Docker Compose
+
+> [!NOTE]
+> **vLLM needs an NVIDIA GPU; Ollama doesn't.** vLLM requires compute capability 7.5 or higher (T4, RTX 20xx or newer) and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) (on Windows, Docker Desktop with WSL2 provides it). Its image has no CPU mode. On a laptop, a CPU-only machine or an older GPU, use the [Ollama setup](#-one-command-lakeplan--ollama-in-docker-compose) instead.
+
+```bash
+docker compose -f compose.vllm.yaml up --build
+```
+
+This starts vLLM, which downloads `Qwen/Qwen2.5-7B-Instruct` from Hugging Face (about 15 GB, first run only) and loads it on the GPU. LakePlan starts once vLLM answers on `/v1/models`, on http://localhost:8000. The default model needs a GPU with about 24 GB of memory. On a 16 GB card, use the 4-bit build:
+
+```bash
+LAKEPLAN_MODEL=Qwen/Qwen2.5-7B-Instruct-AWQ docker compose -f compose.vllm.yaml up --build
+```
+
+Any model vLLM supports works through `LAKEPLAN_MODEL`. `LAKEPLAN_MAX_MODEL_LEN` sets the context window (default 32768; keep it at 16384 or more). Gated models such as Llama also need `HF_TOKEN` set to a Hugging Face access token. The weights live in the `vllm-models` Docker volume, so later starts skip the download.
 
 > [!IMPORTANT]
 > **Give the model at least a 16k-token context window.** The SQL-generation prompt carries the whole pricing schema (about 4,400 tokens), and the final answer prompt can pass 10k. Ollama sizes its default window from GPU memory. In testing on a 4 GB GPU it cut that SQL prompt down to 2,050 tokens **without returning an error**, which shows up as wrong SQL or broken JSON. Set `OLLAMA_CONTEXT_LENGTH=16384` (Compose does this for you). On vLLM, use `--max-model-len`.
