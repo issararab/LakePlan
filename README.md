@@ -109,9 +109,10 @@ LakePlan talks to any server that speaks the OpenAI Chat Completions API, so onl
 docker run --rm -p 8000:8000 \
   -e DATABRICKS_HOST=https://your-workspace.azuredatabricks.net \
   -e DATABRICKS_TOKEN=<your_databricks_token> \
-  -e DATABRICKS_LLM_ENDPOINT=your-model-endpoint \
   ghcr.io/issararab/lakeplan:latest
 ```
+
+It calls the `databricks-claude-opus-4-7` serving endpoint in your workspace; add `-e DATABRICKS_LLM_ENDPOINT=<endpoint>` to use another one.
 
 **OpenAI, or any other OpenAI-compatible API** (a hosted inference provider, or a vLLM, Ollama or LM Studio server you already run):
 
