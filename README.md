@@ -91,14 +91,49 @@ The API response says which agent answered (`"agent": "synthesizer"`), and in De
 
 The image is public on GitHub Container Registry, so there's nothing to log in to. It's built for `linux/amd64` and `linux/arm64` (Apple silicon included).
 
+LakePlan needs an LLM. Pick the setup that matches what you have:
+
+| You have | Run | Containers |
+|---|---|---|
+| A model endpoint already: Databricks, any OpenAI-compatible API, or an Anthropic key | The LakePlan image on its own (below) | 1 |
+| No endpoint and no suitable GPU (any laptop, CPU is fine) | [LakePlan + Ollama](#-one-command-lakeplan--ollama-in-docker-compose) with `compose.ollama.yaml` | 2 (+1 that downloads the model and exits) |
+| An NVIDIA GPU, compute capability 7.5+ | [LakePlan + vLLM](#-one-command-lakeplan--vllm-in-docker-compose) with `compose.vllm.yaml` | 2 |
+
+### Use an endpoint you already have
+
+**Databricks model serving:**
+
 ```bash
 docker run --rm -p 8000:8000 \
   -e DATABRICKS_HOST=https://your-workspace.azuredatabricks.net \
   -e DATABRICKS_TOKEN=<your_databricks_token> \
+  -e DATABRICKS_LLM_ENDPOINT=your-model-endpoint \
   ghcr.io/issararab/lakeplan:latest
 ```
 
-Open http://localhost:8000. It calls the `databricks-claude-opus-4-7` serving endpoint in your workspace; add `-e DATABRICKS_LLM_ENDPOINT=<endpoint>` to use another one. To run it on the Anthropic API or on your own models instead, see [Run it on your own models](#-run-it-on-your-own-models).
+**Any OpenAI-compatible API** (OpenAI, a hosted inference provider, or a vLLM, Ollama or LM Studio server you already run):
+
+```bash
+docker run --rm -p 8000:8000 \
+  -e LLM_PROVIDER=openai_compatible \
+  -e OPENAI_BASE_URL=https://your-endpoint/v1 \
+  -e OPENAI_MODEL=your-model-name \
+  -e OPENAI_API_KEY=<your_key> \
+  ghcr.io/issararab/lakeplan:latest
+```
+
+If that server runs on the same machine as Docker, use `http://host.docker.internal:<port>/v1` instead of `localhost`. Inside the container, `localhost` is the container itself (on Linux, also add `--add-host=host.docker.internal:host-gateway`).
+
+**Anthropic API:**
+
+```bash
+docker run --rm -p 8000:8000 \
+  -e LLM_PROVIDER=anthropic \
+  -e ANTHROPIC_API_KEY=<your_key> \
+  ghcr.io/issararab/lakeplan:latest
+```
+
+Then open http://localhost:8000. If you have filled in a `.env` from [`.env.example`](.env.example), `docker run --rm -p 8000:8000 --env-file .env ghcr.io/issararab/lakeplan:latest` passes all of it at once. [`.env.example`](.env.example) lists every setting, and the provider table under [Run it on your own models](#-run-it-on-your-own-models) shows which ones each backend reads.
 
 | Tag | Points to |
 |---|---|
