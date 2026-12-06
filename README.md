@@ -91,17 +91,19 @@ The API response says which agent answered (`"agent": "synthesizer"`), and in De
 
 The image is public on GitHub Container Registry, so there's nothing to log in to. It's built for `linux/amd64` and `linux/arm64` (Apple silicon included).
 
-LakePlan needs an LLM. Pick the setup that matches what you have:
+LakePlan needs an LLM. There are three ways to give it one:
 
-| You have | Run | Containers |
-|---|---|---|
-| A model endpoint already: Databricks, any OpenAI-compatible API, or an Anthropic key | The LakePlan image on its own (below) | 1 |
-| No endpoint and no suitable GPU (any laptop, CPU is fine) | [LakePlan + Ollama](#-one-command-lakeplan--ollama-in-docker-compose) with `compose.ollama.yaml` | 2 (+1 that downloads the model and exits) |
-| An NVIDIA GPU, compute capability 7.5+ | [LakePlan + vLLM](#-one-command-lakeplan--vllm-in-docker-compose) with `compose.vllm.yaml` | 2 |
+| | Setup | When to use it | Run | Containers |
+|---|---|---|---|---|
+| 1 | [LakePlan + Ollama](#-one-command-lakeplan--ollama-in-docker-compose) | **Start here.** Any machine; a CPU is enough | `docker compose -f compose.ollama.yaml up --build` | 2 (+1 that downloads the model and exits) |
+| 2 | [LakePlan + vLLM](#-one-command-lakeplan--vllm-in-docker-compose) | You have an NVIDIA GPU (compute capability 7.5+) and want a larger model | `docker compose -f compose.vllm.yaml up --build` | 2 |
+| 3 | [LakePlan image on its own](#use-an-endpoint-you-already-have) | You already have an OpenAI-compatible endpoint, such as Databricks model serving or OpenAI | `docker run` (below) | 1 |
 
 ### Use an endpoint you already have
 
-**Databricks model serving:**
+LakePlan talks to any server that speaks the OpenAI Chat Completions API, so only the LakePlan container is needed.
+
+**Databricks model serving** (LakePlan builds the OpenAI-compatible URL from your workspace host):
 
 ```bash
 docker run --rm -p 8000:8000 \
@@ -111,27 +113,20 @@ docker run --rm -p 8000:8000 \
   ghcr.io/issararab/lakeplan:latest
 ```
 
-**Any OpenAI-compatible API** (OpenAI, a hosted inference provider, or a vLLM, Ollama or LM Studio server you already run):
+**OpenAI, or any other OpenAI-compatible API** (a hosted inference provider, or a vLLM, Ollama or LM Studio server you already run):
 
 ```bash
 docker run --rm -p 8000:8000 \
   -e LLM_PROVIDER=openai_compatible \
-  -e OPENAI_BASE_URL=https://your-endpoint/v1 \
-  -e OPENAI_MODEL=your-model-name \
+  -e OPENAI_BASE_URL=https://api.openai.com/v1 \
+  -e OPENAI_MODEL=<model-name> \
   -e OPENAI_API_KEY=<your_key> \
   ghcr.io/issararab/lakeplan:latest
 ```
 
-If that server runs on the same machine as Docker, use `http://host.docker.internal:<port>/v1` instead of `localhost`. Inside the container, `localhost` is the container itself (on Linux, also add `--add-host=host.docker.internal:host-gateway`).
+For another provider, change `OPENAI_BASE_URL` to its `/v1` URL. If the server runs on the same machine as Docker, use `http://host.docker.internal:<port>/v1` instead of `localhost`. Inside the container, `localhost` is the container itself (on Linux, also add `--add-host=host.docker.internal:host-gateway`).
 
-**Anthropic API:**
-
-```bash
-docker run --rm -p 8000:8000 \
-  -e LLM_PROVIDER=anthropic \
-  -e ANTHROPIC_API_KEY=<your_key> \
-  ghcr.io/issararab/lakeplan:latest
-```
+LakePlan can also call the Anthropic API directly: set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`.
 
 Then open http://localhost:8000. If you have filled in a `.env` from [`.env.example`](.env.example), `docker run --rm -p 8000:8000 --env-file .env ghcr.io/issararab/lakeplan:latest` passes all of it at once. [`.env.example`](.env.example) lists every setting, and the provider table under [Run it on your own models](#-run-it-on-your-own-models) shows which ones each backend reads.
 
@@ -292,6 +287,12 @@ This starts vLLM, which downloads `Qwen/Qwen2.5-7B-Instruct` from Hugging Face (
 
 ```bash
 LAKEPLAN_MODEL=Qwen/Qwen2.5-7B-Instruct-AWQ docker compose -f compose.vllm.yaml up --build
+```
+
+The main reason to pick vLLM over Ollama is to serve a larger model, which gives better plans and SQL (see [Which model?](#-which-model)). With a 48 GB GPU (L40S, A6000), for example:
+
+```bash
+LAKEPLAN_MODEL=Qwen/Qwen2.5-32B-Instruct-AWQ docker compose -f compose.vllm.yaml up --build
 ```
 
 Any model vLLM supports works through `LAKEPLAN_MODEL`. `LAKEPLAN_MAX_MODEL_LEN` sets the context window (default 32768; keep it at 16384 or more). Gated models such as Llama also need `HF_TOKEN` set to a Hugging Face access token. The weights live in the `vllm-models` Docker volume, so later starts skip the download.
