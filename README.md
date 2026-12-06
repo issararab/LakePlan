@@ -282,7 +282,7 @@ vLLM listens on port 8001 here because LakePlan already uses 8000. If you start 
 ### 🐳 One command: LakePlan + vLLM in Docker Compose
 
 > [!NOTE]
-> **vLLM needs an NVIDIA GPU; Ollama doesn't.** vLLM requires compute capability 7.5 or higher (T4, RTX 20xx or newer) and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) (on Windows, Docker Desktop with WSL2 provides it). Its image has no CPU mode. On a laptop, a CPU-only machine or an older GPU, use the [Ollama setup](#-one-command-lakeplan--ollama-in-docker-compose) instead.
+> **This setup needs an NVIDIA GPU; the Ollama one doesn't.** `compose.vllm.yaml` uses vLLM's CUDA image, which requires compute capability 7.5 or higher (T4, RTX 20xx or newer) and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) (on Windows, Docker Desktop with WSL2 provides it). vLLM also publishes a CPU image, `vllm/vllm-openai-cpu`, but it serves full-precision weights: a 7B model needs about 15 GB of RAM, and on a 6-core laptop CPU even the 0.5B Qwen model took 2.5 minutes for LakePlan's first reply. Ollama's 4-bit models are much lighter. On a laptop, a CPU-only machine or an older GPU, use the [Ollama setup](#-one-command-lakeplan--ollama-in-docker-compose).
 
 ```bash
 docker compose -f compose.vllm.yaml up --build

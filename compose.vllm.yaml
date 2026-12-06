@@ -2,9 +2,10 @@
 #
 #   docker compose -f compose.vllm.yaml up --build
 #
-# vLLM needs an NVIDIA GPU with compute capability 7.5 or higher (T4, RTX 20xx or
-# newer) and the NVIDIA Container Toolkit (on Windows: Docker Desktop with WSL2).
-# It has no CPU mode in this image. Without such a GPU, use compose.ollama.yaml.
+# This uses vLLM's CUDA image, which needs an NVIDIA GPU with compute capability 7.5
+# or higher (T4, RTX 20xx or newer) and the NVIDIA Container Toolkit (on Windows:
+# Docker Desktop with WSL2). vLLM's CPU image (vllm/vllm-openai-cpu) serves
+# full-precision weights and is slow, so without such a GPU, use compose.ollama.yaml.
 #
 # The default model, Qwen/Qwen2.5-7B-Instruct, is about 15 GB of weights and needs
 # a GPU with roughly 24 GB of memory. On a 16 GB GPU, pick a 4-bit quantized build:
