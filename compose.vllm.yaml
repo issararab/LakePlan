@@ -1,0 +1,58 @@
+# LakePlan with a local model served by vLLM. No cloud account needed.
+#
+#   docker compose -f compose.vllm.yaml up --build
+#
+# vLLM needs an NVIDIA GPU with compute capability 7.5 or higher (T4, RTX 20xx or
+# newer) and the NVIDIA Container Toolkit (on Windows: Docker Desktop with WSL2).
+# It has no CPU mode in this image. Without such a GPU, use compose.ollama.yaml.
+#
+# The default model, Qwen/Qwen2.5-7B-Instruct, is about 15 GB of weights and needs
+# a GPU with roughly 24 GB of memory. On a 16 GB GPU, pick a 4-bit quantized build:
+#
+#   LAKEPLAN_MODEL=Qwen/Qwen2.5-7B-Instruct-AWQ docker compose -f compose.vllm.yaml up --build
+#
+# Gated models such as Llama also need HF_TOKEN set to a Hugging Face access token.
+
+services:
+  vllm:
+    image: vllm/vllm-openai:v0.34.0
+    command:
+      - --model=${LAKEPLAN_MODEL:-Qwen/Qwen2.5-7B-Instruct}
+      # LakePlan's prompts reach 10k+ tokens, so the context window must be at least 16k.
+      - --max-model-len=${LAKEPLAN_MAX_MODEL_LEN:-32768}
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
+    volumes:
+      # Model weights are downloaded here on first start and reused afterwards.
+      - vllm-models:/root/.cache/huggingface
+    # vLLM uses shared memory between its processes.
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/models', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      # The first start downloads the weights before the server comes up.
+      start_period: 60m
+
+  lakeplan:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      LLM_PROVIDER: openai_compatible
+      OPENAI_BASE_URL: http://vllm:8000/v1
+      OPENAI_MODEL: ${LAKEPLAN_MODEL:-Qwen/Qwen2.5-7B-Instruct}
+    depends_on:
+      vllm:
+        condition: service_healthy
+
+volumes:
+  vllm-models:
